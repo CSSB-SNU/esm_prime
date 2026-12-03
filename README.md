@@ -6,6 +6,10 @@
 - [ESMFold2-Prime adapter weights](https://github.com/CSSB-SNU/esm_prime/releases/download/v1.0.0/esmfold2prime.adapter.pt) (237.5 MB)
 - [Designed training sequences and checksums (v1.0.0)](https://github.com/CSSB-SNU/esm_prime/releases/tag/v1.0.0) · 91,258,421 sequences in four independently usable gzip-compressed FASTA files.
 
+## Containers
+
+[Build and run ESMPrime or ESMFold2-Prime with Docker](docker/README.md).
+
 ## ESMPrime
 
 Use a CUDA environment with fair-esm ESMFold v1. Supply a single-record FASTA and the path to the ESMPrime adapter.
