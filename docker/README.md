@@ -1,6 +1,6 @@
 # Docker inference
 
-Run the build commands from the repository root. For prediction, place a single-record `target.fasta` and the matching adapter in your current directory. Each image downloads its base weights into a named Docker volume on first use.
+Run the build commands from the repository root. For prediction, place your input FASTA (`target.fasta`; single-record for ESMPrime, one record per chain for ESMFold2-Prime) and the matching adapter in your current directory. Each image downloads its base weights into a named Docker volume on first use (~8.5 GB for ESMPrime; ~26.3 GB for ESMFold2-Prime). See the [root README](../README.md) for full system requirements, sample inputs (`demo/`), expected outputs, and runtimes.
 
 ## ESMPrime
 
@@ -24,4 +24,4 @@ docker run --rm --gpus device=0 -v "$PWD:/work" -v esmfold2prime-weights:/cache/
   esmfold2prime:monomer-v2 target.fasta prediction.pdb --adapter esmfold2prime.adapter.pt
 ```
 
-Add `--native native.pdb` to report the mean native-length-normalized TM-score over seeds 0, 1, and 2.
+For monomers, add `--native native.pdb` to report the mean native-length-normalized TM-score over seeds 0, 1, and 2.
