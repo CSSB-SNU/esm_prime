@@ -1,0 +1,92 @@
+# Minimal patch adding --percent_residues_to_redesign (PR25/50/75/100 partial redesign)
+# to upstream LigandMPNN (https://github.com/dauparas/LigandMPNN)
+# Base commit: 091ab1ff5fb4d13854cf6a7c41ec531e1d9d3e67
+#
+# Apply inside a clean LigandMPNN checkout:
+#   git apply ligandmpnn_partial_redesign.patch
+#
+# Example usage (256 designs per redesign level, temperature 0.5):
+#   for pr in 25 50 75 100; do
+#     python run.py --seed 111 --pdb_path domain.pdb --out_folder out/pr_${pr} \
+#       --model_type ligand_mpnn --checkpoint_ligand_mpnn model_params/ligandmpnn_v_32_010_25.pt \
+#       --batch_size 32 --number_of_batches 8 --temperature 0.5 --verbose 0 \
+#       --percent_residues_to_redesign ${pr}
+#   done
+
+diff --git a/run.py b/run.py
+index badd56c..702d692 100644
+--- a/run.py
++++ b/run.py
+@@ -409,6 +409,25 @@ def main(args) -> None:
+             feature_dict["symmetry_residues"] = remapped_symmetry_residues
+             feature_dict["symmetry_weights"] = symmetry_weights
+ 
++            if args.percent_residues_to_redesign > 0:
++                all_positions = encoded_residues
++                if len(args.chains_to_design) != 0:
++                    chains_to_design_list = args.chains_to_design.split(",")
++                    available_positions = [
++                        pos for pos in all_positions
++                        if pos[0] in chains_to_design_list
++                    ]
++                else:
++                    available_positions = all_positions
++                num_to_redesign = int(
++                    round(len(available_positions) * args.percent_residues_to_redesign / 100.0)
++                )
++                if args.verbose:
++                    print(
++                        f"Will redesign {num_to_redesign}/{len(available_positions)} "
++                        f"residues ({args.percent_residues_to_redesign}%)"
++                    )
++
+             sampling_probs_list = []
+             log_probs_list = []
+             decoding_order_list = []
+@@ -417,11 +436,30 @@ def main(args) -> None:
+             loss_per_residue_list = []
+             loss_XY_list = []
+             for _ in range(args.number_of_batches):
+-                feature_dict["randn"] = torch.randn(
+-                    [feature_dict["batch_size"], feature_dict["mask"].shape[1]],
++                batch_feature_dict = copy.deepcopy(feature_dict)
++                if args.percent_residues_to_redesign > 0:
++                    batch_chain_masks = []
++                    for _b in range(args.batch_size):
++                        selected_residues = random.sample(available_positions, num_to_redesign)
++                        redesigned_positions = torch.tensor(
++                            [int(item not in selected_residues) for item in encoded_residues],
++                            device=device,
++                        )
++                        batch_chain_masks.append(chain_mask * (1 - redesigned_positions))
++                    batch_feature_dict["chain_mask"] = torch.stack(batch_chain_masks, dim=0)
++                else:
++                    if redesigned_residues:
++                        batch_feature_dict["chain_mask"] = chain_mask * (1 - redesigned_positions)
++                    elif fixed_residues:
++                        batch_feature_dict["chain_mask"] = chain_mask * fixed_positions
++                    else:
++                        batch_feature_dict["chain_mask"] = chain_mask
++
++                batch_feature_dict["randn"] = torch.randn(
++                    [batch_feature_dict["batch_size"], batch_feature_dict["mask"].shape[1]],
+                     device=device,
+                 )
+-                output_dict = model.sample(feature_dict)
++                output_dict = model.sample(batch_feature_dict)
+ 
+                 # compute confidence scores
+                 loss, loss_per_residue = get_score(
+@@ -984,5 +1022,12 @@ if __name__ == "__main__":
+         help="1-pack side chains using ligand context, 0 - do not use it.",
+     )
+ 
++    argparser.add_argument(
++        "--percent_residues_to_redesign",
++        type=float,
++        default=0.0,
++        help="Percentage (0-100) of residues to redesign independently per sample in the batch.",
++    )
++
+     args = argparser.parse_args()
+     main(args)
